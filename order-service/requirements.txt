@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+sqlalchemy
+databases[mysql]
+aiomysql
+requests
+# для тестів (Комплексне завдання №2)
+pytest
+httpx
+requests-mock
