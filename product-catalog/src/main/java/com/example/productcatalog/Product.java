@@ -13,34 +13,21 @@ public class Product {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "name", nullable = false)
+    @Column(nullable = false)
     private String name;
 
-    @Column(name = "price", nullable = false, precision = 10, scale = 2)
+    @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
-    // Task 1: dueDate = today + 5 days (if not provided)
-    @Column(name = "due_date")
     private LocalDate dueDate;
 
     public Product() {}
 
-    public Product(Long id, String name, BigDecimal price) {
+    public Product(Long id, String name, BigDecimal price, LocalDate dueDate) {
         this.id = id;
         this.name = name;
         this.price = price;
-    }
-
-    public Product(Long id, String name, BigDecimal price, LocalDate dueDate) {
-        this(id, name, price);
         this.dueDate = dueDate;
-    }
-
-    @PrePersist
-    void setDefaultDueDate() {
-        if (dueDate == null) {
-            dueDate = LocalDate.now().plusDays(5);
-        }
     }
 
     public Long getId() { return id; }
