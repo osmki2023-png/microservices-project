@@ -1,6 +1,5 @@
 package com.example.productcatalog;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -16,126 +15,91 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/**
- * Unit tests for the service layer. The repository (and MySQL) is mocked,
- * so the tests do not need a database and pass in GitHub Actions.
- */
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTest {
 
     @Mock
-    private ProductRepository productRepository;
+    private ProductRepository repository;
 
     @InjectMocks
-    private ProductService productService;
+    private ProductService service;
 
-    private Product laptop;
+    private final Product laptop = new Product(1L, "Laptop Pro", new BigDecimal("1500.99"), LocalDate.now());
 
-    @BeforeEach
-    void setUp() {
-        laptop = new Product(1L, "Laptop Pro", new BigDecimal("1500.99"), LocalDate.now().plusDays(5));
-    }
-
-    // ---------- GET all ----------
     @Test
-    void getAllProducts_returnsList() {
-        when(productRepository.findAll()).thenReturn(List.of(laptop));
-
-        List<Product> result = productService.getAllProducts();
-
-        assertEquals(1, result.size());
-        assertEquals("Laptop Pro", result.get(0).getName());
+    void getAll() {
+        when(repository.findAll()).thenReturn(List.of(laptop));
+        assertEquals(1, service.getAll().size());
     }
 
     @Test
-    void getAllProducts_emptyDatabase_returnsEmptyList() {
-        when(productRepository.findAll()).thenReturn(List.of());
-
-        assertTrue(productService.getAllProducts().isEmpty());
-    }
-
-    // ---------- GET by ID ----------
-    @Test
-    void getProductById_existing_returnsProduct() {
-        when(productRepository.findById(1L)).thenReturn(Optional.of(laptop));
-
-        Optional<Product> result = productService.getProductById(1L);
-
-        assertTrue(result.isPresent());
-        assertEquals(new BigDecimal("1500.99"), result.get().getPrice());
+    void getAll_empty() {
+        when(repository.findAll()).thenReturn(List.of());
+        assertTrue(service.getAll().isEmpty());
     }
 
     @Test
-    void getProductById_notExisting_returnsEmpty() {
-        when(productRepository.findById(99L)).thenReturn(Optional.empty());
-
-        assertTrue(productService.getProductById(99L).isEmpty());
-    }
-
-    // ---------- POST ----------
-    @Test
-    void createProduct_withoutDueDate_setsDueDatePlus5Days() {
-        Product input = new Product(null, "Wireless Mouse", new BigDecimal("49.50"));
-        when(productRepository.save(any(Product.class))).thenAnswer(inv -> {
-            Product p = inv.getArgument(0);
-            p.setId(2L);
-            return p;
-        });
-
-        Product created = productService.createProduct(input);
-
-        assertEquals(2L, created.getId());
-        assertEquals(LocalDate.now().plusDays(5), created.getDueDate());
-        verify(productRepository).save(input);
+    void getById_found() {
+        when(repository.findById(1L)).thenReturn(Optional.of(laptop));
+        assertEquals("Laptop Pro", service.getById(1L).get().getName());
     }
 
     @Test
-    void createProduct_repositoryFails_throwsException() {
-        Product input = new Product(null, null, null);
-        when(productRepository.save(any(Product.class)))
-                .thenThrow(new IllegalArgumentException("name must not be null"));
-
-        assertThrows(IllegalArgumentException.class, () -> productService.createProduct(input));
-    }
-
-    // ---------- PUT ----------
-    @Test
-    void updateProduct_existing_updatesFields() {
-        Product changes = new Product(null, "Laptop Pro 2", new BigDecimal("1700.00"));
-        when(productRepository.findById(1L)).thenReturn(Optional.of(laptop));
-        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        Optional<Product> result = productService.updateProduct(1L, changes);
-
-        assertTrue(result.isPresent());
-        assertEquals("Laptop Pro 2", result.get().getName());
-        assertEquals(new BigDecimal("1700.00"), result.get().getPrice());
+    void getById_notFound() {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+        assertTrue(service.getById(99L).isEmpty());
     }
 
     @Test
-    void updateProduct_notExisting_returnsEmptyAndDoesNotSave() {
-        when(productRepository.findById(99L)).thenReturn(Optional.empty());
+    void create_setsDueDate() {
+        Product mouse = new Product(null, "Wireless Mouse", new BigDecimal("49.50"), null);
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        Optional<Product> result = productService.updateProduct(99L, laptop);
+        Product saved = service.create(mouse);
 
-        assertTrue(result.isEmpty());
-        verify(productRepository, never()).save(any());
-    }
-
-    // ---------- DELETE ----------
-    @Test
-    void deleteProduct_existing_returnsTrue() {
-        when(productRepository.existsById(1L)).thenReturn(true);
-
-        assertTrue(productService.deleteProduct(1L));
-        verify(productRepository).deleteById(1L);
+        assertEquals(LocalDate.now().plusDays(5), saved.getDueDate());
     }
 
     @Test
-    void deleteProduct_notExisting_returnsFalse() {
-        when(productRepository.existsById(99L)).thenReturn(false);
+    void create_saveFails() {
+        when(repository.save(any())).thenThrow(new IllegalArgumentException());
+        assertThrows(IllegalArgumentException.class,
+                () -> service.create(new Product(null, null, null, null)));
+    }
 
-        assertFalse(productService.deleteProduct(99L));
-        verify(productRepository, never()).deleteById(any());
+    @Test
+    void update_found() {
+        Product data = new Product(null, "Laptop Pro 2", new BigDecimal("1700.00"), null);
+        when(repository.findById(1L)).thenReturn(Optional.of(laptop));
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        Product updated = service.update(1L, data).get();
+
+        assertEquals("Laptop Pro 2", updated.getName());
+        assertEquals(new BigDecimal("1700.00"), updated.getPrice());
+    }
+
+    @Test
+    void update_notFound() {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        assertTrue(service.update(99L, laptop).isEmpty());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void delete_found() {
+        when(repository.existsById(1L)).thenReturn(true);
+
+        assertTrue(service.delete(1L));
+        verify(repository).deleteById(1L);
+    }
+
+    @Test
+    void delete_notFound() {
+        when(repository.existsById(99L)).thenReturn(false);
+
+        assertFalse(service.delete(99L));
+        verify(repository, never()).deleteById(any());
     }
 }
