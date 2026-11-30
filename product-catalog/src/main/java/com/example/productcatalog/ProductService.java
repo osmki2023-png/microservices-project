@@ -9,45 +9,44 @@ import java.util.Optional;
 @Service
 public class ProductService {
 
-    private final ProductRepository productRepository;
+    private final ProductRepository repository;
 
-    public ProductService(ProductRepository productRepository) {
-        this.productRepository = productRepository;
+    public ProductService(ProductRepository repository) {
+        this.repository = repository;
     }
 
-    public List<Product> getAllProducts() {
-        return productRepository.findAll();
+    public List<Product> getAll() {
+        return repository.findAll();
     }
 
-    public Optional<Product> getProductById(Long id) {
-        return productRepository.findById(id);
+    public Optional<Product> getById(Long id) {
+        return repository.findById(id);
     }
 
-    public Product createProduct(Product product) {
+    public Product create(Product product) {
         product.setId(null);
         if (product.getDueDate() == null) {
             product.setDueDate(LocalDate.now().plusDays(5));
         }
-        return productRepository.save(product);
+        return repository.save(product);
     }
 
-    public Optional<Product> updateProduct(Long id, Product updatedProduct) {
-        return productRepository.findById(id)
-                .map(existingProduct -> {
-                    existingProduct.setName(updatedProduct.getName());
-                    existingProduct.setPrice(updatedProduct.getPrice());
-                    if (updatedProduct.getDueDate() != null) {
-                        existingProduct.setDueDate(updatedProduct.getDueDate());
-                    }
-                    return productRepository.save(existingProduct);
-                });
+    public Optional<Product> update(Long id, Product data) {
+        return repository.findById(id).map(product -> {
+            product.setName(data.getName());
+            product.setPrice(data.getPrice());
+            if (data.getDueDate() != null) {
+                product.setDueDate(data.getDueDate());
+            }
+            return repository.save(product);
+        });
     }
 
-    public boolean deleteProduct(Long id) {
-        if (productRepository.existsById(id)) {
-            productRepository.deleteById(id);
-            return true;
+    public boolean delete(Long id) {
+        if (!repository.existsById(id)) {
+            return false;
         }
-        return false;
+        repository.deleteById(id);
+        return true;
     }
 }
